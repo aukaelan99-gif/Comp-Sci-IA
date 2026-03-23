@@ -1,0 +1,148 @@
+:root {
+  --bg-main: #ebe4d5;
+  --bg-panel: #fff7e8;
+  --bg-panel-strong: #f5ead5;
+  --text-main: #213236;
+  --text-muted: #566a70;
+  --accent: #bf5d2f;
+  --accent-hover: #9f4c25;
+  --line: #d7c5a7;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+  background: radial-gradient(circle at 10% 10%, #f8f3e7 0%, var(--bg-main) 60%);
+  color: var(--text-main);
+}
+
+.page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+}
+
+.template-browser {
+  padding: 24px;
+  border-right: 1px solid var(--line);
+  background: #f4ecdb;
+  overflow: auto;
+}
+
+.template-browser h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 1.9rem;
+}
+
+.template-browser p {
+  margin: 8px 0 24px;
+  color: var(--text-muted);
+}
+
+.category-block {
+  margin-bottom: 18px;
+}
+
+.category-block h2 {
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.template-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #fffdf7;
+  color: var(--text-main);
+  border-radius: 12px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.template-button.selected {
+  border-color: var(--accent);
+  background: #fff1df;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 280px 1fr 300px;
+  gap: 16px;
+  padding: 18px;
+}
+
+.control-panel,
+.preview-panel,
+.export-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.control-row {
+  margin-bottom: 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.control-row label {
+  font-size: 0.92rem;
+}
+
+.preview-header h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+}
+
+.preview-header p {
+  margin: 6px 0 14px;
+  color: var(--text-muted);
+}
+
+.preview-canvas {
+  width: 100%;
+  min-height: 460px;
+  border-radius: 12px;
+  background: white;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.export-button {
+  width: 100%;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.export-button:hover {
+  background: var(--accent-hover);
+}
+
+.status-text {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  word-break: break-word;
+}
