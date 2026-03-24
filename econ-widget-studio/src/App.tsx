@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { DiagramPreview } from "./components/DiagramPreview";
 import { diagramTemplates } from "./templates/diagramTemplates";
 import type { DiagramTemplate, ExportPayload, ParameterDefinition } from "./types";
 
 const ELASTICITY_MIN_ANGLE = 0.01;
 const ELASTICITY_MAX_ANGLE = Math.PI / 2 - 0.01;
+const HORIZONTAL_THRESHOLD = 0.5;
 
 const elasticityToSlope = (elasticity: number): number => {
   const clamped = Math.max(0, Math.min(100, elasticity));
+  if (clamped <= HORIZONTAL_THRESHOLD) return 0;
   const angle = ELASTICITY_MIN_ANGLE + (ELASTICITY_MAX_ANGLE - ELASTICITY_MIN_ANGLE) * (clamped / 100);
   return Math.tan(angle);
 };
@@ -19,34 +21,20 @@ const buildDefaults = (template: DiagramTemplate): Record<string, number | strin
   }, {});
 };
 
-const groupedByCategory = diagramTemplates.reduce<Record<string, DiagramTemplate[]>>((result, template) => {
-  if (!result[template.category]) {
-    result[template.category] = [];
-  }
-  result[template.category].push(template);
-  return result;
-}, {});
-
 export const App = (): JSX.Element => {
-  const [selectedId, setSelectedId] = useState<string>(diagramTemplates[0].id);
-
   const selectedTemplate = useMemo(
-    () => diagramTemplates.find((template) => template.id === selectedId) ?? diagramTemplates[0],
-    [selectedId]
+    () => diagramTemplates.find((t) => t.baseType === "supply_demand") ?? diagramTemplates[0],
+    []
   );
 
-  const [values, setValues] = useState<Record<string, number | string>>(() => buildDefaults(diagramTemplates[0]));
-  const [visibleControls, setVisibleControls] = useState<string[]>(() => diagramTemplates[0].parameters.map((item) => item.name));
+  const defaultValues = useMemo(() => buildDefaults(selectedTemplate), [selectedTemplate]);
+  const [values, setValues] = useState<Record<string, number | string>>(() => buildDefaults(selectedTemplate));
+  const [visibleControls, setVisibleControls] = useState<string[]>(() => selectedTemplate.parameters.map((item) => item.name));
   const [status, setStatus] = useState<string>("Ready to export widget.");
+  const [showDemand, setShowDemand] = useState(true);
+  const [showSupply, setShowSupply] = useState(true);
   const pendingValuesRef = useRef<Record<string, number> | null>(null);
   const rafRef = useRef<number | null>(null);
-
-  const selectTemplate = (nextTemplate: DiagramTemplate): void => {
-    setSelectedId(nextTemplate.id);
-    setValues(buildDefaults(nextTemplate));
-    setVisibleControls(nextTemplate.parameters.map((item) => item.name));
-    setStatus(`Loaded ${nextTemplate.name}`);
-  };
 
   const updateValue = (parameter: ParameterDefinition, rawValue: string): void => {
     const nextValue = parameter.type === "slider" || parameter.type === "number" ? Number(rawValue) : rawValue;
@@ -56,35 +44,21 @@ export const App = (): JSX.Element => {
       (parameter.name === "demandSlope" || parameter.name === "supplySlope" || parameter.name === "demandIntercept" || parameter.name === "supplyIntercept")
     ) {
       setValues((current) => {
-        const demandParam = selectedTemplate.parameters.find((item) => item.name === "demandIntercept");
-        const supplyParam = selectedTemplate.parameters.find((item) => item.name === "supplyIntercept");
-
-        const clampDemandIntercept = (intercept: number): number => {
-          const sliderMin = demandParam?.min ?? Number.NEGATIVE_INFINITY;
-          const sliderMax = demandParam?.max ?? Number.POSITIVE_INFINITY;
-          return Math.max(sliderMin, Math.min(sliderMax, intercept));
-        };
-
-        const clampSupplyIntercept = (intercept: number): number => {
-          const sliderMin = supplyParam?.min ?? Number.NEGATIVE_INFINITY;
-          const sliderMax = supplyParam?.max ?? Number.POSITIVE_INFINITY;
-          return Math.max(sliderMin, Math.min(sliderMax, intercept));
-        };
-
         const currentDemandElasticity = Number(current.demandSlope ?? 50);
         const currentSupplyElasticity = Number(current.supplySlope ?? 50);
         const currentDemandSlope = elasticityToSlope(currentDemandElasticity);
         const currentSupplySlope = elasticityToSlope(currentSupplyElasticity);
 
-        const currentDemandIntercept = clampDemandIntercept(Number(current.demandIntercept ?? 100));
-        const currentSupplyIntercept = clampSupplyIntercept(Number(current.supplyIntercept ?? 0));
-        const currentQEq = (currentDemandIntercept - currentSupplyIntercept) / (currentDemandSlope + currentSupplySlope);
-        const currentPEq = currentDemandIntercept - currentDemandSlope * currentQEq;
+        const currentDemandIntercept = Number(current.demandIntercept ?? 100);
+        const currentSupplyIntercept = Number(current.supplyIntercept ?? 0);
+        const slopeSum = currentDemandSlope + currentSupplySlope;
+        const currentQEq = slopeSum < 1e-6 ? 50 : (currentDemandIntercept - currentSupplyIntercept) / slopeSum;
+        const currentPEq = slopeSum < 1e-6 ? (currentDemandIntercept + currentSupplyIntercept) / 2 : currentDemandIntercept - currentDemandSlope * currentQEq;
 
         if (parameter.name === "demandSlope") {
           const nextDemandElasticity = Number(nextValue);
           const nextDemandSlope = elasticityToSlope(nextDemandElasticity);
-          const nextDemandIntercept = clampDemandIntercept(currentPEq + nextDemandSlope * currentQEq);
+          const nextDemandIntercept = currentPEq + nextDemandSlope * currentQEq;
           return {
             ...current,
             demandSlope: nextDemandElasticity,
@@ -96,7 +70,7 @@ export const App = (): JSX.Element => {
         if (parameter.name === "supplySlope") {
           const nextSupplyElasticity = Number(nextValue);
           const nextSupplySlope = elasticityToSlope(nextSupplyElasticity);
-          const nextSupplyIntercept = clampSupplyIntercept(currentPEq - nextSupplySlope * currentQEq);
+          const nextSupplyIntercept = currentPEq - nextSupplySlope * currentQEq;
           return {
             ...current,
             supplySlope: nextSupplyElasticity,
@@ -106,12 +80,10 @@ export const App = (): JSX.Element => {
         }
 
         if (parameter.name === "demandIntercept") {
-          const nextDemandIntercept = clampDemandIntercept(Number(nextValue));
-          return { ...current, demandIntercept: Number(nextDemandIntercept.toFixed(2)) };
+          return { ...current, demandIntercept: Number(Number(nextValue).toFixed(2)) };
         }
 
-        const nextSupplyIntercept = clampSupplyIntercept(Number(nextValue));
-        return { ...current, supplyIntercept: Number(nextSupplyIntercept.toFixed(2)) };
+        return { ...current, supplyIntercept: Number(Number(nextValue).toFixed(2)) };
       });
       return;
     }
@@ -174,30 +146,44 @@ export const App = (): JSX.Element => {
     setStatus(result.message);
   };
 
+  const handleReset = useCallback((): void => {
+    setValues({ ...defaultValues });
+    setShowDemand(true);
+    setShowSupply(true);
+  }, [defaultValues]);
+
+  const valuesWithVisibility = useMemo(() => ({
+    ...values,
+    _showDemand: showDemand ? 1 : 0,
+    _showSupply: showSupply ? 1 : 0,
+  }), [values, showDemand, showSupply]);
+
   return (
     <main className="page">
-      <aside className="template-browser">
-        <h1>Econ Widget Studio</h1>
-        <p>Create and export interactive IB Economics diagrams.</p>
-        {Object.entries(groupedByCategory).map(([category, templates]) => (
-          <section key={category} className="category-block">
-            <h2>{category}</h2>
-            {templates.map((template) => (
-              <button
-                key={template.id}
-                className={`template-button${selectedTemplate.id === template.id ? " selected" : ""}`}
-                onClick={() => selectTemplate(template)}
-                type="button"
-              >
-                {template.name}
-              </button>
-            ))}
-          </section>
-        ))}
-      </aside>
+      <section className="workspace graph-focused">
+        <DiagramPreview template={selectedTemplate} values={valuesWithVisibility} onValuesChange={updateValues} />
 
-      <section className="workspace">
         <section className="control-panel">
+          <div className="graph-buttons">
+            <button
+              className={`curve-toggle${showDemand ? " active demand" : ""}`}
+              type="button"
+              onClick={() => setShowDemand((v) => !v)}
+            >
+              {showDemand ? "Hide" : "Show"} Demand
+            </button>
+            <button
+              className={`curve-toggle${showSupply ? " active supply" : ""}`}
+              type="button"
+              onClick={() => setShowSupply((v) => !v)}
+            >
+              {showSupply ? "Hide" : "Show"} Supply
+            </button>
+            <button className="reset-button" type="button" onClick={handleReset}>
+              Reset Graph
+            </button>
+          </div>
+
           <h2>Parameters</h2>
           {selectedTemplate.parameters.map((parameter) => (
             <div key={parameter.name} className="control-row">
@@ -237,26 +223,24 @@ export const App = (): JSX.Element => {
               )}
             </div>
           ))}
-        </section>
 
-        <DiagramPreview template={selectedTemplate} values={values} onValuesChange={updateValues} />
-
-        <section className="export-panel">
-          <h2>Widget Controls in Export</h2>
-          {selectedTemplate.parameters.map((parameter) => (
-            <label key={parameter.name} className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={visibleControls.includes(parameter.name)}
-                onChange={() => toggleControlVisibility(parameter.name)}
-              />
-              {parameter.label}
-            </label>
-          ))}
-          <button className="export-button" type="button" onClick={() => void handleExport()}>
-            Export Embed Widget
-          </button>
-          <p className="status-text">{status}</p>
+          <section className="export-panel">
+            <h2>Widget Controls in Export</h2>
+            {selectedTemplate.parameters.map((parameter) => (
+              <label key={parameter.name} className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={visibleControls.includes(parameter.name)}
+                  onChange={() => toggleControlVisibility(parameter.name)}
+                />
+                {parameter.label}
+              </label>
+            ))}
+            <button className="export-button" type="button" onClick={() => void handleExport()}>
+              Export Embed Widget
+            </button>
+            <p className="status-text">{status}</p>
+          </section>
         </section>
       </section>
     </main>
