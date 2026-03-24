@@ -8,43 +8,94 @@ export const diagramTemplates: DiagramTemplate[] = [
     baseType: "supply_demand",
     parameters: [
       {
-        name: "taxRate",
-        label: "Tax per unit",
+        name: "demandIntercept",
+        label: "Demand intercept",
         type: "slider",
-        min: 0,
-        max: 40,
+        min: -100,
+        max: 200,
         step: 1,
-        default: 10
+        default: 100
       },
       {
-        name: "demandShift",
-        label: "Demand shift",
+        name: "demandSlope",
+        label: "Demand elasticity (0=perfect elastic, 100=perfect inelastic)",
         type: "slider",
-        min: -20,
-        max: 20,
+        min: 0,
+        max: 100,
+        step: 1,
+        default: 50
+      },
+      {
+        name: "supplyIntercept",
+        label: "Supply intercept",
+        type: "slider",
+        min: -100,
+        max: 200,
         step: 1,
         default: 0
       },
       {
-        name: "demandElasticity",
-        label: "Demand elasticity",
+        name: "supplySlope",
+        label: "Supply elasticity (0=perfect elastic, 100=perfect inelastic)",
+        type: "slider",
+        min: 0,
+        max: 100,
+        step: 1,
+        default: 50
+      },
+      {
+        name: "priceLevel",
+        label: "Price level",
+        type: "slider",
+        min: 0,
+        max: 100,
+        step: 1,
+        default: 50
+      },
+      {
+        name: "pricePolicy",
+        label: "Price policy",
         type: "select",
-        options: ["elastic", "inelastic"],
-        default: "elastic"
+        options: ["none", "ceiling", "floor"],
+        default: "none"
+      },
+      {
+        name: "policyPrice",
+        label: "Policy price",
+        type: "slider",
+        min: 0,
+        max: 100,
+        step: 1,
+        default: 55
+      },
+      {
+        name: "quantityMax",
+        label: "Quantity axis max",
+        type: "slider",
+        min: 20,
+        max: 400,
+        step: 10,
+        default: 100
+      },
+      {
+        name: "priceMax",
+        label: "Price axis max",
+        type: "slider",
+        min: 20,
+        max: 400,
+        step: 10,
+        default: 100
+      },
+      {
+        name: "tickInterval",
+        label: "Axis interval",
+        type: "number",
+        min: 1,
+        max: 100,
+        step: 1,
+        default: 10
       }
-    ],
-    fixedData: {
-      demandIntercept: 90,
-      supplyIntercept: 14
-    },
-    initialView: {
-      showTaxRevenue: true,
-      showDWL: true
-    },
-    extras: {
-      showTaxRevenue: true,
-      showDWL: true
-    }
+    ]
   },
   {
     id: "ad_as_shift",

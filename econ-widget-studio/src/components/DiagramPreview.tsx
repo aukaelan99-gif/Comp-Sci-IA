@@ -1,26 +1,40 @@
 import { useEffect, useRef } from "react";
+import * as d3 from "d3";
 import type { DiagramTemplate } from "../types";
 import { drawSupplyDemand } from "../renderers/supplyDemandRenderer";
+import { drawAdAs } from "../renderers/adAsRenderer";
+import { drawMarketStructure } from "../renderers/marketStructureRenderer";
 
 type Props = {
   template: DiagramTemplate;
   values: Record<string, number | string>;
+  onValuesChange?: (next: Record<string, number>) => void;
 };
 
-export const DiagramPreview = ({ template, values }: Props): JSX.Element => {
+export const DiagramPreview = ({ template, values, onValuesChange }: Props): JSX.Element => {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const lastBaseType = useRef<string>("");
 
   useEffect(() => {
-    if (!svgRef.current) {
-      return;
+    if (!svgRef.current) return;
+
+    // Clear persistent elements when switching between diagram types
+    if (lastBaseType.current !== template.baseType) {
+      d3.select(svgRef.current).selectAll("*").remove();
+      lastBaseType.current = template.baseType;
     }
 
-    if (template.baseType === "supply_demand") {
-      drawSupplyDemand(svgRef.current, values);
-      return;
+    switch (template.baseType) {
+      case "supply_demand":
+        drawSupplyDemand(svgRef.current, values, onValuesChange);
+        return;
+      case "ad_as":
+        drawAdAs(svgRef.current, values);
+        return;
+      case "market_structure":
+        drawMarketStructure(svgRef.current, values);
+        return;
     }
-
-    drawSupplyDemand(svgRef.current, values);
   }, [template, values]);
 
   return (

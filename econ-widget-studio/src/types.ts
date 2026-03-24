@@ -1,4 +1,4 @@
-export type ControlType = "slider" | "select";
+export type ControlType = "slider" | "select" | "number";
 
 export type ParameterDefinition = {
   name: string;
@@ -17,9 +17,6 @@ export type DiagramTemplate = {
   category: string;
   baseType: "supply_demand" | "ad_as" | "market_structure";
   parameters: ParameterDefinition[];
-  fixedData?: Record<string, number | string | boolean>;
-  initialView?: Record<string, boolean>;
-  extras?: Record<string, unknown>;
 };
 
 export type ExportPayload = {
